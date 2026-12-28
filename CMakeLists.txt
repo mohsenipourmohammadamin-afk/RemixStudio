@@ -25,6 +25,9 @@ target_sources(RemixStudio PRIVATE
     Source/MainComponent.cpp
 )
 
+# Generate JuceHeader.h for the project's source files.
+juce_generate_juce_header(RemixStudio)
+
 target_compile_definitions(RemixStudio PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
