@@ -19,6 +19,7 @@ private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
     void timerCallback() override;
     void openAudioFile();
+    std::unique_ptr<juce::FileChooser> fileChooser;
     void updateTransportInfo();
     void drawWaveform(juce::Graphics& g, juce::Rectangle<int> area);
 
