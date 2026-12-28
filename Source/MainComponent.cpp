@@ -137,32 +137,46 @@ void MainComponent::resized()
 
 void MainComponent::openAudioFile()
 {
-    juce::FileChooser chooser("Choose an audio file", juce::File{}, "*.wav;*.mp3;*.aiff;*.flac;*.ogg");
-    if (!chooser.browseForFileToOpen())
-        return;
+    // JUCE 8 uses the asynchronous FileChooser API. Keep the chooser alive
+    // as a member until its callback has completed.
+    fileChooser = std::make_unique<juce::FileChooser>(
+        "Choose an audio file", juce::File{},
+        "*.wav;*.mp3;*.aiff;*.flac;*.ogg");
 
-    const auto file = chooser.getResult();
-    std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
-    if (reader == nullptr)
-    {
-        statusLabel.setText("Could not read this audio file.", juce::dontSendNotification);
-        return;
-    }
+    fileChooser->launchAsync(
+        juce::FileBrowserComponent::openMode |
+        juce::FileBrowserComponent::canSelectFiles,
+        [this](const juce::FileChooser& chooser)
+        {
+            const auto file = chooser.getResult();
+            if (file == juce::File{})
+                return;
 
-    const auto sampleRate = reader->sampleRate;
-    auto newSource = std::make_unique<juce::AudioFormatReaderSource>(reader.release(), true);
-    transport.stop();
-    transport.setSource(nullptr);
-    readerSource.reset();
-    readerSource = std::move(newSource);
-    transport.setSource(readerSource.get(), 0, nullptr, sampleRate);
-    transport.setPosition(0.0);
+            std::unique_ptr<juce::AudioFormatReader> reader(
+                formatManager.createReaderFor(file));
+            if (reader == nullptr)
+            {
+                statusLabel.setText("Could not read this audio file.",
+                                    juce::dontSendNotification);
+                return;
+            }
 
-    currentFile = file;
-    thumbnail.setSource(new juce::FileInputSource(file));
-    statusLabel.setText(file.getFileName(), juce::dontSendNotification);
-    updateTransportInfo();
-    repaint();
+            const auto sampleRate = reader->sampleRate;
+            auto newSource = std::make_unique<juce::AudioFormatReaderSource>(
+                reader.release(), true);
+            transport.stop();
+            transport.setSource(nullptr);
+            readerSource.reset();
+            readerSource = std::move(newSource);
+            transport.setSource(readerSource.get(), 0, nullptr, sampleRate);
+            transport.setPosition(0.0);
+
+            currentFile = file;
+            thumbnail.setSource(new juce::FileInputSource(file));
+            statusLabel.setText(file.getFileName(), juce::dontSendNotification);
+            updateTransportInfo();
+            repaint();
+        });
 }
 
 void MainComponent::changeListenerCallback(juce::ChangeBroadcaster*)
